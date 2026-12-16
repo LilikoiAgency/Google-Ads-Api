@@ -1,0 +1,92 @@
+// Sign-in rules for the MCP connector. Tokens made here only work at /api/mcp; they are never Google tokens.
+import { createHash, randomUUID, timingSafeEqual } from 'node:crypto';
+import { SignJWT, jwtVerify } from 'jose';
+import { allowedEmailDomain } from '../auth';
+
+export const SCOPE = 'google_ads.read';
+export const ACCESS_TOKEN_SECONDS = 60 * 60;
+
+const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
+const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
+
+export function getOAuthConfig() {
+  const issuer = (process.env.NEXTAUTH_URL || '').replace(/\/+$/, '');
+  if (!issuer) throw new Error('NEXTAUTH_URL is not set');
+  const secret = process.env.MCP_JWT_SECRET || '';
+  if (secret.length < 32) throw new Error('MCP_JWT_SECRET must be set to at least 32 characters');
+  return { issuer, resource: `${issuer}/api/mcp`, secret };
+}
+
+// ── Redirect addresses ───────────────────────────────────────────────────────
+
+function parseLoopback(uri) {
+  let url;
+  try { url = new URL(uri); } catch { return null; }
+  const plain = url.protocol === 'http:' && LOOPBACK_HOSTS.has(url.hostname) && url.pathname === '/callback'
+    && !url.username && !url.password && !url.search && !url.hash;
+  return plain ? url : null;
+}
+
+export function isAllowedRedirectUri(uri) {
+  return uri === CLAUDE_CALLBACK || parseLoopback(uri) !== null;
+}
+
+/** Exact match, except that desktop apps may use any loopback port (RFC 8252). */
+export function redirectUriMatches(registered, requested) {
+  if (!isAllowedRedirectUri(requested)) return false;
+  if (registered.includes(requested)) return true;
+  const want = parseLoopback(requested);
+  return !!want && registered.some((uri) => parseLoopback(uri)?.hostname === want.hostname);
+}
+
+// ── Signed values ────────────────────────────────────────────────────────────
+
+const keyFor = (secret) => new TextEncoder().encode(secret);
+
+async function sign(typ, payload, { expiresIn, audience, subject } = {}) {
+  const { issuer, secret } = getOAuthConfig();
+  const jwt = new SignJWT(payload).setProtectedHeader({ alg: 'HS256', typ }).setIssuer(issuer).setIssuedAt().setJti(randomUUID());
+  if (expiresIn) jwt.setExpirationTime(expiresIn);
+  if (audience) jwt.setAudience(audience);
+  if (subject) jwt.setSubject(subject);
+  return jwt.sign(keyFor(secret));
+}
+
+async function read(typ, token, options = {}) {
+  const { issuer, secret } = getOAuthConfig();
+  if (typeof token !== 'string') return null;
+  try {
+    const { payload } = await jwtVerify(token, keyFor(secret), { issuer, typ, algorithms: ['HS256'], ...options });
+    return payload;
+  } catch {
+    return null;
+  }
+}
+
+/** The client ID carries its own registration, so public sign-ups need no database writes. */
+export const createClientId = (redirectUris) => sign('mcp-client', { redirectUris });
+
+export async function readClientId(clientId) {
+  const payload = await read('mcp-client', clientId);
+  return payload ? { redirectUris: payload.redirectUris } : null;
+}
+
+export const createTicket = (payload) => sign('mcp-ticket', payload, { expiresIn: '10m' });
+export const readTicket = (ticket) => read('mcp-ticket', ticket, { requiredClaims: ['exp'] });
+
+export const createAccessToken = (email) => sign('at+jwt', { scope: SCOPE }, {
+  expiresIn: `${ACCESS_TOKEN_SECONDS}s`, audience: getOAuthConfig().resource, subject: email,
+});
+
+export async function verifyAccessToken(token) {
+  const payload = await read('at+jwt', token, { audience: getOAuthConfig().resource, requiredClaims: ['exp', 'sub'] });
+  const email = payload?.sub?.toLowerCase() || '';
+  return email.endsWith(`@${allowedEmailDomain}`) ? { email } : null;
+}
+
+export function verifyPkce(verifier, challenge) {
+  if (typeof verifier !== 'string' || typeof challenge !== 'string') return false;
+  const actual = Buffer.from(createHash('sha256').update(verifier).digest('base64url'));
+  const expected = Buffer.from(challenge);
+  return actual.length === expected.length && timingSafeEqual(actual, expected);
+}
