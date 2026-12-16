@@ -90,3 +90,30 @@ export function verifyPkce(verifier, challenge) {
   const expected = Buffer.from(challenge);
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
+
+// ── Authorize request ────────────────────────────────────────────────────────
+
+export async function parseAuthorizeRequest(params) {
+  const refuse = (message) => ({ ok: false, message });
+  if (Object.values(params).some(Array.isArray)) return refuse('The connection link is malformed.');
+
+  const client = await readClientId(params.client_id);
+  if (!client) return refuse('This app is not registered. Remove the connector and add it again.');
+  if (!redirectUriMatches(client.redirectUris, params.redirect_uri)) return refuse('This app is not approved to connect.');
+  if (params.response_type !== 'code') return refuse('This app asked for an unsupported kind of sign-in.');
+  if (params.code_challenge_method !== 'S256' || !/^[A-Za-z0-9_-]{43}$/.test(params.code_challenge || '')) {
+    return refuse('This app did not send the required security check.');
+  }
+  if (params.resource && params.resource !== getOAuthConfig().resource) {
+    return refuse('This link is for a different connector.');
+  }
+  return {
+    ok: true,
+    request: {
+      clientId: params.client_id,
+      redirectUri: params.redirect_uri,
+      codeChallenge: params.code_challenge,
+      state: params.state,
+    },
+  };
+}

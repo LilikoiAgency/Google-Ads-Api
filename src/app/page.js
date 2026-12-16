@@ -2,18 +2,16 @@ import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
 import { SignInButton } from "./components/AuthActions";
 import { authOptions, allowedEmailDomain } from "../lib/auth";
+import { safeCallbackUrl } from "../lib/callbackUrl";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage({ searchParams }) {
   const session = await getServerSession(authOptions);
-  const callbackUrl =
-    typeof searchParams?.callbackUrl === "string" && searchParams.callbackUrl.startsWith("/")
-      ? searchParams.callbackUrl
-      : "/dashboard";
+  const callbackUrl = safeCallbackUrl(searchParams?.callbackUrl);
 
   if (session?.user?.email?.toLowerCase().endsWith(`@${allowedEmailDomain}`)) {
-    redirect("/dashboard");
+    redirect(callbackUrl);
   }
 
   return (
