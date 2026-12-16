@@ -3,6 +3,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import dbConnect from '../mongoose';
 import { AdsReadError, DEFAULT_LIMIT, MAX_LIMIT, getResourceFields, listAccounts, searchAds } from './googleAdsRead';
+import { getOAuthConfig } from './oauth';
 
 const LOG_TTL_SECONDS = 90 * 24 * 60 * 60;
 
@@ -38,7 +39,17 @@ async function logCall(entry) {
 }
 
 export function createMcpServer({ email }) {
-  const server = new McpServer({ name: 'lilikoi-google-ads', version: '1.0.0' }, { instructions: INSTRUCTIONS });
+  const { issuer } = getOAuthConfig();
+  const server = new McpServer({
+    name: 'lilikoi-google-ads',
+    title: 'Lilikoi Google Ads',
+    version: '1.0.0',
+    websiteUrl: issuer,
+    icons: [
+      { src: `${issuer}/apple-touch-icon.png`, mimeType: 'image/png', sizes: ['180x180'] },
+      { src: `${issuer}/lilikoi-icon.svg`, mimeType: 'image/svg+xml', sizes: ['any'] },
+    ],
+  }, { instructions: INSTRUCTIONS });
 
   const addTool = (name, { title, description, inputSchema }, read) => {
     const annotations = { title, readOnlyHint: true };

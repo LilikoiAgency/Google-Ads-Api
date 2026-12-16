@@ -5,12 +5,12 @@
 
 Lets the team ask Claude, ChatGPT or Grok about client Google Ads accounts. It is read-only: there are no tools that change an account.
 
-**Address:** `https://<app address>/api/mcp`
+**Address:** `https://dashboard.lilikoiagency.com/api/mcp`
 
 **Add it**
 - Claude on a Team or Enterprise plan: an Owner adds the address as a custom connector, then each person connects and signs in.
 - Claude on an individual plan: add the address as a custom connector in your own settings.
-- Claude Code: `claude mcp add --transport http lilikoi-google-ads https://<app address>/api/mcp`, then sign in through `/mcp`.
+- Claude Code: `claude mcp add --transport http lilikoi-google-ads https://dashboard.lilikoiagency.com/api/mcp`, then sign in through `/mcp`.
 - ChatGPT: add the address as a custom MCP server under Plugins. Your workspace's settings may limit who can.
 - Grok: grok.com/connectors, New Connector, Custom. On a Business or Enterprise plan, a team admin adds it first.
 
@@ -22,7 +22,7 @@ Each person signs in with their own `@lilikoiagency.com` Google account, and aga
 
 **Environment variables**
 - `MCP_JWT_SECRET`: a random value of at least 32 characters. Use a different one for local and production. Changing it disconnects everyone immediately, and they must connect again.
-- `NEXTAUTH_URL`: must be the exact public address of the app.
+- Address: production always uses `https://dashboard.lilikoiagency.com` (set in `src/lib/mcp/oauth.js`). Elsewhere it uses `NEXTAUTH_URL`.
 
 **Remove someone's access,** in this order:
 1. Disable their Google account.

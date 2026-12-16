@@ -57,6 +57,16 @@ describe('tools', () => {
     expect(result.tools.every((t) => t.annotations.readOnlyHint === true)).toBe(true);
   });
 
+  it('shows the Lilikoi name and icon', async () => {
+    const { result } = await (await POST(rpc('initialize', {
+      protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
+    }))).json();
+    expect(result.serverInfo).toMatchObject({ title: 'Lilikoi Google Ads', websiteUrl: 'https://app.test' });
+    expect(result.serverInfo.icons.map((icon) => icon.src)).toEqual([
+      'https://app.test/apple-touch-icon.png', 'https://app.test/lilikoi-icon.svg',
+    ]);
+  });
+
   it('explains money, conversions and dates', async () => {
     const { result } = await (await POST(rpc('initialize', {
       protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' },

@@ -6,6 +6,9 @@ import { allowedEmailDomain } from '../auth';
 export const SCOPE = 'google_ads.read';
 export const ACCESS_TOKEN_SECONDS = 60 * 60;
 
+// The address people connect to. NEXTAUTH_URL differs in production, and Search Console sign-in relies on it.
+const PRODUCTION_ORIGIN = 'https://dashboard.lilikoiagency.com';
+
 // Exact addresses only. A wildcard would let sign-in codes reach other pages on these sites.
 const APP_CALLBACKS = new Set([
   'https://claude.ai/api/mcp/auth_callback',
@@ -18,7 +21,9 @@ const APP_CALLBACKS = new Set([
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 export function getOAuthConfig() {
-  const issuer = (process.env.NEXTAUTH_URL || '').replace(/\/+$/, '');
+  const issuer = process.env.VERCEL_ENV === 'production'
+    ? PRODUCTION_ORIGIN
+    : (process.env.NEXTAUTH_URL || '').replace(/\/+$/, '');
   if (!issuer) throw new Error('NEXTAUTH_URL is not set');
   const secret = process.env.MCP_JWT_SECRET || '';
   if (secret.length < 32) throw new Error('MCP_JWT_SECRET must be set to at least 32 characters');

@@ -25,6 +25,14 @@ describe('getOAuthConfig', () => {
     vi.stubEnv('MCP_JWT_SECRET', secret);
     expect(() => getOAuthConfig()).toThrow(/MCP_JWT_SECRET/);
   });
+  it('always uses the dashboard address in production', () => {
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('NEXTAUTH_URL', 'https://old-address.vercel.app');
+    expect(getOAuthConfig()).toMatchObject({
+      issuer: 'https://dashboard.lilikoiagency.com',
+      resource: 'https://dashboard.lilikoiagency.com/api/mcp',
+    });
+  });
   it('needs the app address', () => {
     vi.stubEnv('NEXTAUTH_URL', '');
     expect(() => getOAuthConfig()).toThrow(/NEXTAUTH_URL/);
