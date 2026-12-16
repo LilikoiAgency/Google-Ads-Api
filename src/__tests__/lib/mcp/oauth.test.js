@@ -34,6 +34,12 @@ describe('getOAuthConfig', () => {
 describe('redirect addresses', () => {
   it.each([
     [CLAUDE, true],
+    ['https://chatgpt.com/connector_platform_oauth_redirect', true],
+    ['https://grok.com/connectors-oauth-exchange-code/', true],
+    ['https://chatgpt.com/other', false],
+    ['https://chatgpt.com.evil.com/connector_platform_oauth_redirect', false],
+    ['https://grok.com/connectors-oauth-exchange-code/../other', false],
+    ['https://evil.grok.com/connectors-oauth-exchange-code/', false],
     ['http://localhost:3118/callback', true],
     ['http://localhost/callback', true],
     ['http://127.0.0.1:5000/callback', true],

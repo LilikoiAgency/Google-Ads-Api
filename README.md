@@ -3,7 +3,7 @@
 
 ## Google Ads connector (MCP)
 
-Lets the team ask Claude about client Google Ads accounts. It is read-only: there are no tools that change an account.
+Lets the team ask Claude, ChatGPT or Grok about client Google Ads accounts. It is read-only: there are no tools that change an account.
 
 **Address:** `https://<app address>/api/mcp`
 
@@ -11,6 +11,10 @@ Lets the team ask Claude about client Google Ads accounts. It is read-only: ther
 - Claude on a Team or Enterprise plan: an Owner adds the address as a custom connector, then each person connects and signs in.
 - Claude on an individual plan: add the address as a custom connector in your own settings.
 - Claude Code: `claude mcp add --transport http lilikoi-google-ads https://<app address>/api/mcp`, then sign in through `/mcp`.
+- ChatGPT: add the address as a custom MCP server under Plugins. Your workspace's settings may limit who can.
+- Grok: grok.com/connectors, New Connector, Custom. On a Business or Enterprise plan, a team admin adds it first.
+
+If an AI app can't connect, look in the app's logs for `refused redirect address`. Approved addresses are listed in `src/lib/mcp/oauth.js`.
 
 Each person signs in with their own `@lilikoiagency.com` Google account, and again every 30 days. Everyone who signs in can read every active client account.
 

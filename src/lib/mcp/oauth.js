@@ -6,7 +6,15 @@ import { allowedEmailDomain } from '../auth';
 export const SCOPE = 'google_ads.read';
 export const ACCESS_TOKEN_SECONDS = 60 * 60;
 
-const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
+// Exact addresses only. A wildcard would let sign-in codes reach other pages on these sites.
+const APP_CALLBACKS = new Set([
+  'https://claude.ai/api/mcp/auth_callback',
+  // Documented: developers.openai.com/apps-sdk/build/auth
+  'https://chatgpt.com/connector_platform_oauth_redirect',
+  // Not documented by xAI; taken from public connector reports. If Grok can't connect, look for
+  // "refused redirect address" in the logs.
+  'https://grok.com/connectors-oauth-exchange-code/',
+]);
 const LOOPBACK_HOSTS = new Set(['localhost', '127.0.0.1']);
 
 export function getOAuthConfig() {
@@ -28,7 +36,7 @@ function parseLoopback(uri) {
 }
 
 export function isAllowedRedirectUri(uri) {
-  return uri === CLAUDE_CALLBACK || parseLoopback(uri) !== null;
+  return APP_CALLBACKS.has(uri) || parseLoopback(uri) !== null;
 }
 
 /** Exact match, except that desktop apps may use any loopback port (RFC 8252). */

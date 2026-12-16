@@ -21,6 +21,7 @@ const postForm = (body) => token(new Request('https://app.test/x', { method: 'PO
 beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, 'error').mockImplementation(() => {});
+  vi.spyOn(console, 'warn').mockImplementation(() => {});
   consumeCode.mockResolvedValue(null);
   consumeRefreshToken.mockResolvedValue(null);
   vi.stubEnv('NEXTAUTH_URL', 'https://app.test');
@@ -54,6 +55,10 @@ describe('register', () => {
     expect(await res.json()).toMatchObject({
       client_id: expect.any(String), redirect_uris: [CLAUDE], token_endpoint_auth_method: 'none',
     });
+  });
+  it('logs the address it refused, without its query, so a new AI app can be diagnosed', async () => {
+    await postJson({ redirect_uris: ['https://grok.com/new-path?code=secret'] });
+    expect(console.warn).toHaveBeenCalledWith('[mcp-oauth] refused redirect address:', 'https://grok.com/new-path');
   });
   it.each([
     [{ redirect_uris: [CLAUDE, 'https://evil.com/cb'] }], [{ redirect_uris: [] }], [{}], [null], [{ redirect_uris: CLAUDE }],

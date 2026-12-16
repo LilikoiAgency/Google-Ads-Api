@@ -4,12 +4,20 @@ export const dynamic = 'force-dynamic';
 
 const MAX_REDIRECT_URIS = 10;
 
+function logRefused(redirectUris) {
+  const refused = Array.isArray(redirectUris) && redirectUris.find((uri) => !isAllowedRedirectUri(uri));
+  if (typeof refused !== 'string' || !URL.canParse(refused)) return;
+  const { protocol, host, pathname } = new URL(refused);
+  console.warn('[mcp-oauth] refused redirect address:', `${protocol}//${host}${pathname}`.slice(0, 200));
+}
+
 export async function POST(request) {
   const body = await request.json().catch(() => null);
   const redirectUris = body?.redirect_uris;
   const valid = Array.isArray(redirectUris) && redirectUris.length > 0
     && redirectUris.length <= MAX_REDIRECT_URIS && redirectUris.every(isAllowedRedirectUri);
   if (!valid) {
+    logRefused(redirectUris);
     return Response.json(
       { error: 'invalid_redirect_uri', error_description: 'This app only connects to approved AI clients.' },
       { status: 400 },

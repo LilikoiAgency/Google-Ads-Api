@@ -5,7 +5,7 @@
 
 ## Intent
 
-Let the Lilikoi team ask Claude questions about client Google Ads accounts and get live metrics. People add one connector URL, sign in with the same Google account they use for the dashboard, and ask.
+Let the Lilikoi team ask Claude, ChatGPT or Grok questions about client Google Ads accounts and get live metrics. People add one connector URL, sign in with the same Google account they use for the dashboard, and ask.
 
 **Goals**
 - Sign-in is limited to `@lilikoiagency.com`, the same rule as the dashboard.
@@ -57,7 +57,7 @@ Google's four documentation resources are skipped: they are large web pages, and
 - Connecting needs a Google sign-in from the last 10 minutes, because dashboard sessions renew without checking with Google.
 - Changing `MCP_JWT_SECRET` ends every connection.
 - OAuth authorization code flow with PKCE (S256 only).
-- Codes can only go to `https://claude.ai/api/mcp/auth_callback`, or `/callback` on `localhost` / `127.0.0.1` at any port (Claude Code).
+- Codes can only go to the exact Claude, ChatGPT and Grok addresses listed in `src/lib/mcp/oauth.js`, or `/callback` on `localhost` / `127.0.0.1` at any port (Claude Code).
 - Codes last 5 minutes and work once. Access tokens last 1 hour.
 - Refresh tokens rotate on every use. The whole sign-in ends 30 days after it began, so people sign in again monthly and a departed employee cannot keep access indefinitely.
 - Only hashes of codes and refresh tokens are stored.
@@ -77,6 +77,6 @@ Read-only test with the app's stored connection:
 ## Known limits
 
 - Anyone with a Lilikoi email can ask about every client. The dashboard has no per-person limits either.
-- What Claude queries is shared with the person's Claude account.
+- What Claude queries is shared with the AI service they use (Anthropic, OpenAI or xAI), under that account's data settings.
 - On Claude Team or Enterprise, an Owner adds the connector once for the organization.
-- Other AI clients, such as ChatGPT, need their callback address added to the allowed list.
+- Other AI clients need their callback address added to the allowed list. Grok's is not documented by xAI and needs a live test.
