@@ -1,0 +1,26 @@
+import { createClientId, isAllowedRedirectUri } from '@/lib/mcp/oauth';
+
+export const dynamic = 'force-dynamic';
+
+const MAX_REDIRECT_URIS = 10;
+
+export async function POST(request) {
+  const body = await request.json().catch(() => null);
+  const redirectUris = body?.redirect_uris;
+  const valid = Array.isArray(redirectUris) && redirectUris.length > 0
+    && redirectUris.length <= MAX_REDIRECT_URIS && redirectUris.every(isAllowedRedirectUri);
+  if (!valid) {
+    return Response.json(
+      { error: 'invalid_redirect_uri', error_description: 'This app only connects to approved AI clients.' },
+      { status: 400 },
+    );
+  }
+
+  return Response.json({
+    client_id: await createClientId(redirectUris),
+    redirect_uris: redirectUris,
+    token_endpoint_auth_method: 'none',
+    grant_types: ['authorization_code', 'refresh_token'],
+    response_types: ['code'],
+  }, { status: 201, headers: { 'Cache-Control': 'no-store' } });
+}
