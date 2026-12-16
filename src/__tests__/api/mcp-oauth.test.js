@@ -66,13 +66,15 @@ describe('register', () => {
 });
 
 describe('token', () => {
+  let clientId;
+  beforeEach(async () => { clientId = await createClientId([CLAUDE]); });
+
   const grant = { email: 'a@lilikoiagency.com', redirectUri: CLAUDE, codeChallenge: CHALLENGE };
   const form = (clientId, extra) => ({
     grant_type: 'authorization_code', code: 'code-1', client_id: clientId, redirect_uri: CLAUDE, code_verifier: VERIFIER, ...extra,
   });
 
   it('exchanges a valid code', async () => {
-    const clientId = await createClientId([CLAUDE]);
     consumeCode.mockResolvedValue({ ...grant, clientId });
     const res = await postForm(form(clientId, { resource: 'https://app.test/api/mcp' }));
     const body = await res.json();
@@ -84,7 +86,7 @@ describe('token', () => {
   });
 
   it('refuses a used code', async () => {
-    const res = await postForm(form('client-1'));
+    const res = await postForm(form(clientId));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('invalid_grant');
   });
@@ -92,18 +94,24 @@ describe('token', () => {
   it.each([
     ['verifier', { code_verifier: 'wrong' }],
     ['missing verifier', { code_verifier: '' }],
-    ['client', { client_id: 'client-2' }],
-    ['redirect', { redirect_uri: 'http://localhost/callback' }],
+        ['redirect', { redirect_uri: 'http://localhost/callback' }],
   ])('refuses a wrong %s', async (_name, extra) => {
-    consumeCode.mockResolvedValue({ ...grant, clientId: 'client-1' });
-    const res = await postForm(form('client-1', extra));
+    consumeCode.mockResolvedValue({ ...grant, clientId });
+    const res = await postForm(form(clientId, extra));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('invalid_grant');
     expect(issueRefreshToken).not.toHaveBeenCalled();
   });
 
+  it("refuses another client's code", async () => {
+    consumeCode.mockResolvedValue({ ...grant, clientId });
+    const res = await postForm(form(await createClientId([CLAUDE])));
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('invalid_grant');
+  });
+
   it('refuses another resource before using up the code', async () => {
-    const res = await postForm(form('client-1', { resource: 'https://other.test/api/mcp' }));
+    const res = await postForm(form(clientId, { resource: 'https://other.test/api/mcp' }));
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('invalid_target');
     expect(consumeCode).not.toHaveBeenCalled();
@@ -111,30 +119,39 @@ describe('token', () => {
 
   it('renews without extending the sign-in', async () => {
     const signInExpiresAt = new Date('2027-01-10T00:00:00Z');
-    const session = { email: grant.email, clientId: 'client-1', signInExpiresAt };
+    const session = { email: grant.email, clientId, signInExpiresAt };
     consumeRefreshToken.mockResolvedValue(session);
-    const res = await postForm({ grant_type: 'refresh_token', refresh_token: 'old', client_id: 'client-1' });
+    const res = await postForm({ grant_type: 'refresh_token', refresh_token: 'old', client_id: clientId });
     expect(res.status).toBe(200);
     expect((await res.json()).refresh_token).toBe('refresh-new');
-    expect(consumeRefreshToken).toHaveBeenCalledWith('old', 'client-1');
+    expect(consumeRefreshToken).toHaveBeenCalledWith('old', clientId);
     expect(issueRefreshToken).toHaveBeenCalledWith(session);
   });
 
   it('refuses a used refresh token', async () => {
-    const res = await postForm({ grant_type: 'refresh_token', refresh_token: 'old', client_id: 'client-1' });
+    const res = await postForm({ grant_type: 'refresh_token', refresh_token: 'old', client_id: clientId });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('invalid_grant');
   });
 
+  it('cuts everyone off when the secret changes', async () => {
+    consumeRefreshToken.mockResolvedValue({ email: grant.email, clientId, signInExpiresAt: new Date() });
+    vi.stubEnv('MCP_JWT_SECRET', 'a-new-secret-that-is-at-least-32-chars');
+    const res = await postForm({ grant_type: 'refresh_token', refresh_token: 'old', client_id: clientId });
+    expect(res.status).toBe(401);
+    expect((await res.json()).error).toBe('invalid_client');
+    expect(consumeRefreshToken).not.toHaveBeenCalled();
+  });
+
   it('refuses other grant types', async () => {
-    const res = await postForm({ grant_type: 'password' });
+    const res = await postForm({ grant_type: 'password', client_id: clientId });
     expect(res.status).toBe(400);
     expect((await res.json()).error).toBe('unsupported_grant_type');
   });
 
   it('does not leak internal errors', async () => {
     consumeCode.mockRejectedValue(new Error('mongodb://secret'));
-    const res = await postForm(form('client-1'));
+    const res = await postForm(form(clientId));
     expect(res.status).toBe(500);
     expect(await res.json()).toEqual({ error: 'server_error' });
   });

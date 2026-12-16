@@ -1,4 +1,4 @@
-import { getOAuthConfig, readTicket } from '@/lib/mcp/oauth';
+import { getOAuthConfig, isRecentSignIn, readTicket } from '@/lib/mcp/oauth';
 import { issueCode } from '@/lib/mcp/oauthStore';
 import { getAllowedSession } from '@/lib/routeAuth';
 
@@ -7,8 +7,8 @@ export const dynamic = 'force-dynamic';
 const refuse = (message, status) => new Response(message, { status });
 
 export async function POST(request) {
-  const { email, error } = await getAllowedSession();
-  if (error) return refuse('Please sign in and try connecting again.', 401);
+  const { session, email, error } = await getAllowedSession();
+  if (error || !isRecentSignIn(session)) return refuse('Please sign in and try connecting again.', 401);
 
   const form = await request.formData().catch(() => null);
   const ticket = await readTicket(form?.get('ticket'));

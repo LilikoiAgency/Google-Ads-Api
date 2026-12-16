@@ -91,6 +91,13 @@ export function verifyPkce(verifier, challenge) {
   return actual.length === expected.length && timingSafeEqual(actual, expected);
 }
 
+// ── Recent sign-in ───────────────────────────────────────────────────────────
+
+const RECENT_SIGN_IN_MS = 10 * 60 * 1000;
+
+/** Dashboard sessions renew without asking Google, so connecting needs a fresh sign-in. */
+export const isRecentSignIn = (session) => Date.now() - (session?.signedInAt ?? 0) < RECENT_SIGN_IN_MS;
+
 // ── Authorize request ────────────────────────────────────────────────────────
 
 export async function parseAuthorizeRequest(params) {

@@ -1,5 +1,5 @@
 // Read-only Google Ads access for the MCP connector. Nothing here may call a mutate method.
-import { GoogleAdsApi, enums, fields as adsFields } from 'google-ads-api';
+import { GoogleAdsApi } from 'google-ads-api';
 import { OAuth2Client } from 'google-auth-library';
 import { getCredentials } from '../dbFunctions';
 import { getCached, setCached } from '../serverCache';
@@ -12,11 +12,12 @@ const HOUR_MS = 60 * 60 * 1000;
 const RESOURCE_PATTERN = /^[a-z][a-z0-9_]*$/;
 const FIELD_PATTERN = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/;
 
-// These can hold consumers' contact details.
+// These can hold people's names or contact details.
 const BLOCKED_RESOURCES = new Set([
   'lead_form_submission_data',
   'local_services_lead',
   'local_services_lead_conversation',
+  'local_services_employee',
 ]);
 
 /** An error whose message is safe to show to the AI client. */
@@ -34,7 +35,7 @@ function assertResource(resource) {
     throw new AdsReadError(`"${resource}" is not a valid resource name. Use a name such as "campaign".`);
   }
   if (BLOCKED_RESOURCES.has(resource)) {
-    throw new AdsReadError(`"${resource}" is not available here because it can contain personal contact details.`);
+    throw new AdsReadError(`"${resource}" is not available here because it can contain people's names or contact details.`);
   }
 }
 
@@ -69,12 +70,24 @@ export function buildQuery({ resource, fields, conditions = [], orderings = [], 
   ].filter(Boolean).join(' ');
 }
 
+const toCamel = (name) => name.replace(/_([a-z0-9])/g, (_, char) => char.toUpperCase());
+const toSnake = (name) => name.replace(/[A-Z]/g, (char) => `_${char.toLowerCase()}`);
+
+/** Google sends large numbers as text. Convert amounts only, so IDs and keywords like "2024" stay as they are. */
+function tidyValue(name, value) {
+  if (Array.isArray(value)) return value.map((item) => tidyValue(name, item));
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(Object.entries(value).map(([key, v]) => [toSnake(key), tidyValue(toSnake(key), v)]));
+  }
+  const isAmount = name.startsWith('metrics.') || name.endsWith('_micros');
+  return isAmount && typeof value === 'string' && /^-?\d+$/.test(value) ? Number(value) : value;
+}
+
+/** Takes a raw Google row (see disable_parsing below) and returns only the requested fields. */
 export function formatRow(row, fields) {
   return Object.fromEntries(fields.map((field) => {
-    const value = field.split('.').reduce((node, key) => node?.[key], row) ?? null;
-    const names = enums[adsFields.enumFields[field]];
-    const toName = (v) => (names && typeof v === 'number' ? names[v] ?? v : v);
-    return [field, Array.isArray(value) ? value.map(toName) : toName(value)];
+    const value = field.split('.').reduce((node, key) => node?.[toCamel(key)], row) ?? null;
+    return [field, tidyValue(field, value)];
   }));
 }
 
@@ -85,6 +98,8 @@ async function getCustomer(customerId) {
     client_id: credentials.client_id,
     client_secret: credentials.client_secret,
     developer_token: credentials.developer_token,
+    // Raw rows keep names such as "ENABLED"; the library's parser turns them into numbers.
+    disable_parsing: true,
   });
   return client.Customer({
     customer_id: customerId || managerId,
@@ -107,11 +122,11 @@ export async function listAccounts() {
       WHERE customer_client.status = 'ENABLED' AND customer_client.manager = FALSE
       ORDER BY customer_client.descriptive_name
     `);
-    const byId = new Map(rows.map(({ customer_client: c }) => [String(c.id), {
+    const byId = new Map(rows.map(({ customerClient: c }) => [String(c.id), {
       id: String(c.id),
-      name: c.descriptive_name || '(no name)',
-      currency: c.currency_code || null,
-      timeZone: c.time_zone || null,
+      name: c.descriptiveName || '(no name)',
+      currency: c.currencyCode || null,
+      timeZone: c.timeZone || null,
     }]));
     const accounts = [...byId.values()];
     await setCached(cacheKey, accounts, HOUR_MS);

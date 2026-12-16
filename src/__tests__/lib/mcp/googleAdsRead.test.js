@@ -5,9 +5,8 @@ const { query, customer } = vi.hoisted(() => {
   return { query, customer: vi.fn(() => ({ query })) };
 });
 
-vi.mock('google-ads-api', async () => {
-  const actual = await vi.importActual('google-ads-api');
-  return { fields: actual.fields, enums: actual.enums, GoogleAdsApi: vi.fn(function () { this.Customer = customer; }) };
+vi.mock('google-ads-api', () => {
+  return { GoogleAdsApi: vi.fn(function () { this.Customer = customer; }) };
 });
 vi.mock('google-auth-library', () => ({
   OAuth2Client: vi.fn(function () {
@@ -48,7 +47,7 @@ describe('buildQuery', () => {
     expect(buildQuery({ resource: 'campaign', fields: ['campaign.id'] })).toContain('FROM campaign LIMIT 101 ');
   });
 
-  it.each(['lead_form_submission_data', 'local_services_lead', 'local_services_lead_conversation'])('blocks %s', (resource) => {
+  it.each(['lead_form_submission_data', 'local_services_lead', 'local_services_lead_conversation', 'local_services_employee'])('blocks %s', (resource) => {
     expect(() => buildQuery({ resource, fields: [`${resource}.id`] })).toThrow(AdsReadError);
     expect(() => buildQuery({ resource: 'campaign', fields: [`${resource}.id`] })).toThrow(AdsReadError);
   });
@@ -66,19 +65,34 @@ describe('buildQuery', () => {
 });
 
 describe('formatRow', () => {
-  it('flattens rows and names enums', () => {
+  it('flattens rows, keeps names and zeroes, and turns numbers sent as text into numbers', () => {
     expect(formatRow(
-      { campaign: { status: 2 }, segments: { device: 4 }, metrics: { clicks: 0 } },
-      ['campaign.status', 'segments.device', 'metrics.clicks', 'campaign.name'],
-    )).toEqual({ 'campaign.status': 'ENABLED', 'segments.device': 'DESKTOP', 'metrics.clicks': 0, 'campaign.name': null });
+      { campaign: { id: '99', status: 'ENABLED' }, campaignBudget: { amountMicros: '5000000' },
+        metrics: { clicks: '0', costMicros: '1500000', ctr: 0.5, videoQuartileP25Rate: 0.1 },
+        adGroupCriterion: { keyword: { text: '2024' } } },
+      ['campaign.id', 'campaign.status', 'campaign_budget.amount_micros', 'metrics.clicks', 'metrics.cost_micros',
+        'metrics.ctr', 'metrics.video_quartile_p25_rate', 'ad_group_criterion.keyword.text', 'campaign.name'],
+    )).toEqual({
+      'campaign.id': '99', 'campaign.status': 'ENABLED', 'campaign_budget.amount_micros': 5000000, 'metrics.clicks': 0,
+      'metrics.cost_micros': 1500000, 'metrics.ctr': 0.5, 'metrics.video_quartile_p25_rate': 0.1,
+      'ad_group_criterion.keyword.text': '2024', 'campaign.name': null,
+    });
+  });
+
+  it('keeps names inside lists', () => {
+    const field = 'ad_group_ad.ad.responsive_search_ad.headlines';
+    expect(formatRow(
+      { adGroupAd: { ad: { responsiveSearchAd: { headlines: [{ text: 'Hi', assetPerformanceLabel: 'LOW', pinnedField: 'HEADLINE_1' }] } } } },
+      [field],
+    )).toEqual({ [field]: [{ text: 'Hi', asset_performance_label: 'LOW', pinned_field: 'HEADLINE_1' }] });
   });
 });
 
 describe('listAccounts', () => {
   it('reads active client accounts at every level and caches them', async () => {
     getCached.mockResolvedValue(null);
-    query.mockResolvedValueOnce([{ customer_client: {
-      id: 1234567890, descriptive_name: 'Acme', currency_code: 'USD', time_zone: 'Pacific/Honolulu',
+    query.mockResolvedValueOnce([{ customerClient: {
+      id: '1234567890', descriptiveName: 'Acme', currencyCode: 'USD', timeZone: 'Pacific/Honolulu',
     } }]);
     expect(await listAccounts()).toEqual(ACCOUNTS);
     const gaql = query.mock.calls[0][0];

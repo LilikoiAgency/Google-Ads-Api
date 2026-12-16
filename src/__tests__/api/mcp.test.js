@@ -61,7 +61,7 @@ describe('tools', () => {
     const { result } = await (await POST(rpc('initialize', {
       protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' },
     }))).json();
-    for (const text of ['metrics.cost_micros', 'metrics.average_cpc', 'metrics.conversions', 'metrics.all_conversions', 'DURING LAST_30_DAYS', 'currenc', 'truncated']) {
+    for (const text of ['_micros', 'average_cost', 'average_cpc', 'average_cpe', 'trueview_average_cpv', 'active_view_cpm', 'cost_per_', 'conversions_value', 'metrics.conversions', 'metrics.all_conversions', 'DURING LAST_30_DAYS', 'currenc', 'truncated']) {
       expect(result.instructions).toContain(text);
     }
   });

@@ -1,10 +1,10 @@
-import { ACCESS_TOKEN_SECONDS, SCOPE, createAccessToken, getOAuthConfig, verifyPkce } from '@/lib/mcp/oauth';
+import { ACCESS_TOKEN_SECONDS, SCOPE, createAccessToken, getOAuthConfig, readClientId, verifyPkce } from '@/lib/mcp/oauth';
 import { consumeCode, consumeRefreshToken, issueRefreshToken } from '@/lib/mcp/oauthStore';
 
 export const dynamic = 'force-dynamic';
 
 const reply = (body, status = 200) => Response.json(body, { status, headers: { 'Cache-Control': 'no-store' } });
-const refuse = (error) => reply({ error }, 400);
+const refuse = (error, status = 400) => reply({ error }, status);
 
 async function grantTokens(session) {
   return reply({
@@ -24,6 +24,9 @@ export async function POST(request) {
   try {
     const resource = param('resource');
     if (resource && resource !== getOAuthConfig().resource) return refuse('invalid_target');
+
+    // Client IDs are signed, so changing MCP_JWT_SECRET ends every existing connection.
+    if (!(await readClientId(param('client_id')))) return refuse('invalid_client', 401);
 
     if (param('grant_type') === 'authorization_code') {
       const grant = await consumeCode(param('code'));

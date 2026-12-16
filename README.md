@@ -17,10 +17,17 @@ Each person signs in with their own `@lilikoiagency.com` Google account, and aga
 **Tools:** `list_accounts`, `get_resource_fields`, `search`
 
 **Environment variables**
-- `MCP_JWT_SECRET`: a random value of at least 32 characters. Use a different one for local and production. Changing it disconnects everyone, and they must add the connector again.
+- `MCP_JWT_SECRET`: a random value of at least 32 characters. Use a different one for local and production. Changing it disconnects everyone immediately, and they must connect again.
 - `NEXTAUTH_URL`: must be the exact public address of the app.
 
-**Remove someone's access:** delete their records (by `email`) from `tokensApi.McpGrants`, and disable their Google account so they can't sign in again. Access ends within an hour.
+**Remove someone's access,** in this order:
+1. Disable their Google account.
+2. Wait 15 minutes, so a sign-in already under way can't be used.
+3. Delete their records (by `email`) from `tokensApi.McpGrants`.
+
+Access ends within an hour of step 3. This covers the connector only; the dashboard has its own session.
+
+**Cut everyone off at once:** change `MCP_JWT_SECRET` and redeploy. This stops all access immediately.
 
 **Usage log:** `tokensApi.McpCallLog` keeps who called which tool on which account for 90 days. It does not keep results.
 

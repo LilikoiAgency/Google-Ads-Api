@@ -23,6 +23,8 @@ export const authOptions = {
     async jwt({ token, user, profile }) {
       if (user?.email || profile?.email) {
         token.email = user?.email || profile?.email;
+        // Only set when someone actually signs in with Google, not when the session renews.
+        token.signedInAt = Date.now();
       }
 
       return token;
@@ -31,6 +33,7 @@ export const authOptions = {
       if (session.user && token.email) {
         session.user.email = token.email;
       }
+      session.signedInAt = token.signedInAt;
 
       return session;
     },

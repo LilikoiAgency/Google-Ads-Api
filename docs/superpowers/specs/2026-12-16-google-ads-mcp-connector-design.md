@@ -40,11 +40,11 @@ Google's four documentation resources are skipped: they are large web pages, and
 - Default 100 rows, maximum 1,000. When more exist, the result says `truncated: true`.
 - Only active accounts under our manager account can be queried.
 - Tool instructions tell Claude:
-  - `cost_micros`, `average_cpc`, `average_cpm`, `cost_per_conversion` and `cost_per_all_conversions` are in millionths of the account currency.
+  - Fields ending in `_micros`, and all average-cost and cost-per metrics, are in millionths of the account currency. Checked against live data on 2026-12-16.
   - Use `metrics.conversions` by default, which matches the Google Ads "Conversions" column. The dashboard uses `metrics.all_conversions`, so say which one was used.
   - Do not filter on status when reporting a past date range, or paused campaigns' spend disappears.
   - Never add up different currencies.
-- `lead_form_submission_data`, `local_services_lead` and `local_services_lead_conversation` are blocked because they can hold consumers' contact details.
+- `lead_form_submission_data`, `local_services_lead`, `local_services_lead_conversation` and `local_services_employee` are blocked because they can hold people's names or contact details.
 
 ## Sign-in
 
@@ -54,6 +54,8 @@ Google's four documentation resources are skipped: they are large web pages, and
 4. The client exchanges a one-time code for tokens.
 
 **Rules**
+- Connecting needs a Google sign-in from the last 10 minutes, because dashboard sessions renew without checking with Google.
+- Changing `MCP_JWT_SECRET` ends every connection.
 - OAuth authorization code flow with PKCE (S256 only).
 - Codes can only go to `https://claude.ai/api/mcp/auth_callback`, or `/callback` on `localhost` / `127.0.0.1` at any port (Claude Code).
 - Codes last 5 minutes and work once. Access tokens last 1 hour.
@@ -69,7 +71,7 @@ Each tool call records email, tool, account ID, resource, success and duration f
 
 Read-only test with the app's stored connection:
 - 28 active client accounts: 12 directly under our manager account and 16 under a sub-manager.
-- Queries work. Statuses and devices come back as numbers; `fields.enumFields` and `enums` in `google-ads-api` convert them.
+- Queries work. The library's parser turns statuses and devices into numbers, so we read raw rows (`disable_parsing`), which keep the names.
 - The library has no field lookup. `POST https://googleads.googleapis.com/v26/googleAdsFields:search` works with the stored credentials.
 
 ## Known limits

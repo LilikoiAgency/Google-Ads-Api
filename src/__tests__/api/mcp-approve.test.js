@@ -16,7 +16,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('NEXTAUTH_URL', 'https://app.test');
   vi.stubEnv('MCP_JWT_SECRET', 'test-secret-that-is-at-least-32-chars');
-  getAllowedSession.mockResolvedValue({ email, status: 200, error: null });
+  getAllowedSession.mockResolvedValue({ session: { signedInAt: Date.now() }, email, status: 200, error: null });
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -39,6 +39,11 @@ it('refuses another person\'s ticket', async () => {
 it('needs a session', async () => {
   getAllowedSession.mockResolvedValue({ email: '', status: 401, error: 'Unauthorized' });
   expect((await submit(await createTicket({ email, request }))).status).toBe(401);
+});
+it.each([undefined, Date.now() - 11 * 60 * 1000])('needs a recent sign-in, not one from %s', async (signedInAt) => {
+  getAllowedSession.mockResolvedValue({ session: { signedInAt }, email, status: 200, error: null });
+  expect((await submit(await createTicket({ email, request }))).status).toBe(401);
+  expect(issueCode).not.toHaveBeenCalled();
 });
 it('refuses an invalid ticket', async () => {
   expect((await submit('junk')).status).toBe(400);

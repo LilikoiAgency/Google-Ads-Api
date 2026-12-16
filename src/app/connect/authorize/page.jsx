@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
-import { createTicket, parseAuthorizeRequest } from "../../../lib/mcp/oauth";
+import { SignInButton } from "../../components/AuthActions";
+import { createTicket, isRecentSignIn, parseAuthorizeRequest } from "../../../lib/mcp/oauth";
 import { getAllowedSession } from "../../../lib/routeAuth";
 
 export const dynamic = "force-dynamic";
@@ -26,10 +26,15 @@ export default async function AuthorizePage({ searchParams }) {
     );
   }
 
-  const { email, error } = await getAllowedSession();
-  if (error) {
-    const here = `/connect/authorize?${new URLSearchParams(searchParams)}`;
-    redirect(`/?callbackUrl=${encodeURIComponent(here)}`);
+  const { session, email, error } = await getAllowedSession();
+  if (error || !isRecentSignIn(session)) {
+    return (
+      <Card>
+        <h1 className="text-xl font-semibold">Connect Google Ads</h1>
+        <p className="mb-6 mt-3 text-sm text-gray-600">Sign in with your Lilikoi Google account to continue.</p>
+        <SignInButton callbackUrl={`/connect/authorize?${new URLSearchParams(searchParams)}`} />
+      </Card>
+    );
   }
 
   const ticket = await createTicket({ email, request: parsed.request });

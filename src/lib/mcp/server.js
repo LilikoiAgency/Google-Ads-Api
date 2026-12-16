@@ -6,7 +6,7 @@ import { AdsReadError, DEFAULT_LIMIT, MAX_LIMIT, getResourceFields, listAccounts
 
 const LOG_TTL_SECONDS = 90 * 24 * 60 * 60;
 
-const RULES = `- Money: metrics.cost_micros, metrics.average_cpc, metrics.average_cpm, metrics.cost_per_conversion and metrics.cost_per_all_conversions are in millionths of the account's currency. Divide by 1,000,000 before showing them.
+const RULES = `- Money: every field ending in _micros is in millionths of the account's currency. So are the average-cost and cost-per metrics, even though their names don't say so: average_cost, average_cpc, average_cpe, average_cpm, trueview_average_cpv, active_view_cpm and everything starting with cost_per_. Divide these by 1,000,000 before showing them. Conversion values such as metrics.conversions_value are already in normal currency units.
 - Conversions: use metrics.conversions by default; it matches the "Conversions" column in Google Ads. The Lilikoi dashboard uses metrics.all_conversions, so always say which one you used.
 - Past dates: do not filter on status when reporting a past date range. Status is the current status, so paused or removed campaigns would drop out and totals would be too low.
 - Currencies: never add up amounts from accounts with different currencies.
