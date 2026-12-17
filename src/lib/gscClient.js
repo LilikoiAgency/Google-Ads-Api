@@ -96,6 +96,11 @@ function sitemapRow(s) {
   };
 }
 
+export async function listSitemaps(sc, site) {
+  const res = await sc.sitemaps.list({ siteUrl: site });
+  return (res.data.sitemap || []).map(sitemapRow);
+}
+
 export async function fetchSearchReport(sc, { site, startDate, endDate, compare, type, brandTerms }) {
   const range = { startDate, endDate };
   const cmp = computeCompareRange(range, compare);
@@ -105,8 +110,7 @@ export async function fetchSearchReport(sc, { site, startDate, endDate, compare,
   const results = Object.fromEntries(requests.map((r, i) => [r.key, responses[i]]));
   let sitemaps = null;
   try {
-    const res = await sc.sitemaps.list({ siteUrl: site });
-    sitemaps = (res.data.sitemap || []).map(sitemapRow);
+    sitemaps = await listSitemaps(sc, site);
   } catch (err) {
     console.warn('[gsc] sitemaps list failed', err?.message || err);
   }

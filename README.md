@@ -1,9 +1,9 @@
 # Google Ads Api
  Connecting to google ads api
 
-## Google Ads connector (MCP)
+## Marketing data connector (MCP)
 
-Lets the team ask Claude, ChatGPT or Grok about client Google Ads accounts. It is read-only: there are no tools that change an account.
+Lets the team ask Claude, ChatGPT or Grok about client Google Ads, Google Analytics and Search Console data. It is read-only: there are no tools that change anything.
 
 **Address:** `https://dashboard.lilikoiagency.com/api/mcp`
 
@@ -16,11 +16,17 @@ Lets the team ask Claude, ChatGPT or Grok about client Google Ads accounts. It i
 
 If an AI app can't connect, look in the app's logs for `refused redirect address`. Approved addresses are listed in `src/lib/mcp/oauth.js`.
 
-Each person signs in with their own `@lilikoiagency.com` Google account, and again every 30 days. Everyone who signs in can read every active client account.
+Each person signs in with their own `@lilikoiagency.com` Google account, and again every 30 days. Everyone who signs in can read every client we have access to.
 
-**Tools:** `list_accounts`, `get_resource_fields`, `search`
+**Tools**
+- Google Ads: `list_accounts`, `get_resource_fields`, `search`
+- Google Analytics: `ga4_list_properties`, `ga4_get_fields`, `ga4_run_report`
+- Search Console: `gsc_list_sites`, `gsc_query`, `gsc_inspect_url`, `gsc_list_sitemaps`
+
+A client missing from Google Analytics still needs to grant access: see `docs/ga4-web-traffic-setup.md`. If Search Console stops working, reconnect it at `/api/gsc-auth`.
 
 **Environment variables**
+- `GA4_SA_KEY`: the Google Analytics service account key, shared with the dashboard.
 - `MCP_JWT_SECRET`: a random value of at least 32 characters. Use a different one for local and production. Changing it disconnects everyone immediately, and they must connect again.
 - Address: production always uses `https://dashboard.lilikoiagency.com` (set in `src/lib/mcp/oauth.js`). Elsewhere it uses `NEXTAUTH_URL`.
 
@@ -33,6 +39,6 @@ Access ends within an hour of step 3. This covers the connector only; the dashbo
 
 **Cut everyone off at once:** change `MCP_JWT_SECRET` and redeploy. This stops all access immediately.
 
-**Usage log:** `tokensApi.McpCallLog` keeps who called which tool on which account for 90 days. It does not keep results.
+**Usage log:** `tokensApi.McpCallLog` keeps who called which tool on which account, property or site for 90 days. It does not keep results.
 
-Design: `docs/superpowers/specs/2026-12-16-google-ads-mcp-connector-design.md`
+Designs: `docs/superpowers/specs/2026-12-16-google-ads-mcp-connector-design.md`, `docs/superpowers/specs/2026-12-17-ga4-gsc-mcp-tools-design.md`
