@@ -30,7 +30,7 @@ export default async function AuthorizePage({ searchParams }) {
   if (error || !isRecentSignIn(session)) {
     return (
       <Card>
-        <h1 className="text-xl font-semibold">Connect Google Ads</h1>
+        <h1 className="text-xl font-semibold">Connect Lilikoi marketing data</h1>
         <p className="mb-6 mt-3 text-sm text-gray-600">Sign in with your Lilikoi Google account to continue.</p>
         <SignInButton callbackUrl={`/connect/authorize?${new URLSearchParams(searchParams)}`} />
       </Card>
@@ -42,11 +42,11 @@ export default async function AuthorizePage({ searchParams }) {
 
   return (
     <Card>
-      <h1 className="text-xl font-semibold">Connect Google Ads</h1>
+      <h1 className="text-xl font-semibold">Connect Lilikoi marketing data</h1>
       <p className="mt-3 text-sm leading-6 text-gray-600">
         Signed in as <strong className="font-medium text-gray-900">{email}</strong>. This lets the app at{" "}
-        <strong className="font-medium text-gray-900">{host}</strong> read Google Ads data for all Lilikoi client
-        accounts. It can&apos;t make changes.
+        <strong className="font-medium text-gray-900">{host}</strong> read Google Ads, Google Analytics
+        and Search Console data for all Lilikoi clients. It can&apos;t make changes.
       </p>
       <form action="/api/mcp-oauth/approve" className="mt-8 flex items-center gap-4" method="post">
         <input name="ticket" type="hidden" value={ticket} />

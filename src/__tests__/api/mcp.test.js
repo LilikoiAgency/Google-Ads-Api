@@ -9,6 +9,17 @@ vi.mock('@/lib/mcp/googleAdsRead', async () => ({
   listAccounts: vi.fn(), getResourceFields: vi.fn(), searchAds: vi.fn(),
 }));
 
+vi.mock('@/lib/mcp/ga4Read', async () => ({
+  ...(await vi.importActual('@/lib/mcp/ga4Read')),
+  listGa4Properties: vi.fn(), getGa4Fields: vi.fn(), runGa4Report: vi.fn(),
+}));
+vi.mock('@/lib/mcp/gscRead', async () => ({
+  ...(await vi.importActual('@/lib/mcp/gscRead')),
+  listGscSites: vi.fn(), queryGsc: vi.fn(), inspectGscUrls: vi.fn(), listGscSitemaps: vi.fn(),
+}));
+
+const { runGa4Report } = await import('@/lib/mcp/ga4Read');
+const { inspectGscUrls, queryGsc } = await import('@/lib/mcp/gscRead');
 const { AdsReadError, getResourceFields, listAccounts, searchAds } = await import('@/lib/mcp/googleAdsRead');
 const { createAccessToken } = await import('@/lib/mcp/oauth');
 const { DELETE, GET, POST } = await import('@/app/api/mcp/route.js');
@@ -51,9 +62,12 @@ describe('access', () => {
 });
 
 describe('tools', () => {
-  it('offers exactly three read-only tools', async () => {
+  it('offers exactly these read-only tools', async () => {
     const { result } = await (await POST(rpc('tools/list'))).json();
-    expect(result.tools.map((t) => t.name).sort()).toEqual(['get_resource_fields', 'list_accounts', 'search']);
+    expect(result.tools.map((t) => t.name).sort()).toEqual([
+      'ga4_get_fields', 'ga4_list_properties', 'ga4_run_report', 'get_resource_fields', 'gsc_inspect_url',
+      'gsc_list_sitemaps', 'gsc_list_sites', 'gsc_query', 'list_accounts', 'search',
+    ]);
     expect(result.tools.every((t) => t.annotations.readOnlyHint === true)).toBe(true);
   });
 
@@ -61,18 +75,61 @@ describe('tools', () => {
     const { result } = await (await POST(rpc('initialize', {
       protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' },
     }))).json();
-    expect(result.serverInfo).toMatchObject({ title: 'Lilikoi Google Ads', websiteUrl: 'https://app.test' });
+    expect(result.serverInfo).toMatchObject({ title: 'Lilikoi Marketing Data', websiteUrl: 'https://app.test' });
     expect(result.serverInfo.icons.map((icon) => icon.src)).toEqual([
       'https://app.test/apple-touch-icon.png', 'https://app.test/lilikoi-icon.svg',
     ]);
   });
 
-  it('explains money, conversions and dates', async () => {
-    const { result } = await (await POST(rpc('initialize', {
+  it('keeps instructions and descriptions under the 2 KB some clients allow', async () => {
+    const { result: init } = await (await POST(rpc('initialize', {
       protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' },
     }))).json();
+    const { result } = await (await POST(rpc('tools/list'))).json();
+    expect(init.instructions).toContain('_micros');
+    for (const text of [init.instructions, ...result.tools.map((t) => t.description)]) {
+      expect(text.length).toBeLessThan(2000);
+    }
+  });
+
+  it('runs an Analytics report and records the property', async () => {
+    runGa4Report.mockResolvedValue({ rows: [] });
+    const dimensionFilters = [{ field: 'country', match: 'equals', value: 'United States' }];
+    await call('ga4_run_report', {
+      property_id: 'properties/1', start_date: '30daysAgo', end_date: 'yesterday', metrics: ['sessions'],
+      dimension_filters: dimensionFilters,
+    });
+    expect(runGa4Report).toHaveBeenCalledWith(expect.objectContaining({
+      propertyId: 'properties/1', startDate: '30daysAgo', endDate: 'yesterday', metrics: ['sessions'], dimensionFilters,
+    }));
+    expect(insertOne.mock.calls[0][0]).toMatchObject({ tool: 'ga4_run_report', target: 'properties/1', ok: true });
+  });
+
+  it('queries Search Console and names it in unexpected errors', async () => {
+    queryGsc.mockRejectedValue(new Error('token=secret'));
+    const metricFilters = [{ field: 'position', match: 'lte', value: 10 }];
+    const result = await call('gsc_query', {
+      site_url: 'sc-domain:a.com', start_date: '2026-10-01', end_date: '2026-10-31', dimensions: ['query'],
+      metric_filters: metricFilters,
+    });
+    expect(queryGsc).toHaveBeenCalledWith(expect.objectContaining({
+      siteUrl: 'sc-domain:a.com', dimensions: ['query'], metricFilters,
+    }));
+    expect(result).toMatchObject({ isError: true, content: [{ text: 'Something went wrong reading Search Console.' }] });
+  });
+
+  it('refuses bad dates and too many URLs', async () => {
+    await call('gsc_query', { site_url: 's', start_date: '30daysAgo', end_date: '2026-10-31' });
+    await call('gsc_inspect_url', { site_url: 's', urls: Array.from({ length: 11 }, (_, i) => `https://a.com/${i}`) });
+    expect(queryGsc).not.toHaveBeenCalled();
+    expect(inspectGscUrls).not.toHaveBeenCalled();
+  });
+
+  it('explains money, conversions and dates', async () => {
+    const { result } = await (await POST(rpc('tools/list'))).json();
+    const { description } = result.tools.find((t) => t.name === 'search');
     for (const text of ['_micros', 'average_cost', 'average_cpc', 'average_cpe', 'trueview_average_cpv', 'active_view_cpm', 'cost_per_', 'conversions_value', 'metrics.conversions', 'metrics.all_conversions', 'DURING LAST_30_DAYS', 'currenc', 'truncated']) {
-      expect(result.instructions).toContain(text);
+      expect(description).toContain(text);
     }
   });
 

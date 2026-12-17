@@ -3,6 +3,7 @@ import { GoogleAdsApi } from 'google-ads-api';
 import { OAuth2Client } from 'google-auth-library';
 import { getCredentials } from '../dbFunctions';
 import { getCached, setCached } from '../serverCache';
+import { ReadError } from './readError';
 
 export const DEFAULT_LIMIT = 100;
 export const MAX_LIMIT = 1000;
@@ -20,13 +21,7 @@ const BLOCKED_RESOURCES = new Set([
   'local_services_employee',
 ]);
 
-/** An error whose message is safe to show to the AI client. */
-export class AdsReadError extends Error {
-  constructor(message) {
-    super(message);
-    this.name = 'AdsReadError';
-  }
-}
+export class AdsReadError extends ReadError {}
 
 const digitsOnly = (id) => String(id ?? '').replace(/\D/g, '');
 
